@@ -1,0 +1,264 @@
+{
+  "name": "Send email",
+  "nodes": [
+    {
+      "parameters": {
+        "sendTo": "={{ $json['이메일 (자주 사용하는 이메일)'] }}",
+        "subject": "=[한동대학교] 2026 겨울 한동대학교 빅데이터 캠프 대기자 안내",
+        "emailType": "text",
+        "message": "=안녕하세요 {{ $json['이름'] }}님\n한동대학교 빅데이터 사업단입니다.\n\n2026년 1월 13일부터 2026년 1월 16일까지 진행되는 2026 겨울 한동대학교 빅데이터 캠프에 신청해주셔서 감사드리며 참가신청이 완료되었음을 알려드립니다.\n\n세부일정, 캠프 참여를 위한 준비물 등 자세한 사항은 첨부파일의 안내사항에 상세히 명시해두었으니 잘 읽어보시고 캠프 준비를 해주시기 바랍니다. \n\n취소가능 기간: ~2026.1.2.(금)까지\n\n오픈채팅방 참여 >>>>https://open.kakao.com/o/gGYqBJ7h\n\n감사합니다.\nXXX 드림\n\n===================================\n한동대학교 빅데이터 혁신융합대학 사업단  \n\nXXX, abcdef\n\nTel. 000-111-2222\n\nFax. 000-111-2222\n\nE-mail. XXX@handong.edu\n\n[37554] 경북 포항시 북구 흥해읍 한동로558 한동대학교 \n\n             산학협력관 306호 빅데이터 혁신융합대학 사업단\n\n\n",
+        "options": {
+          "attachmentsUi": {
+            "attachmentsBinary": [
+              {}
+            ]
+          }
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        944,
+        128
+      ],
+      "id": "0296d89f-ff18-42e5-ba6d-c35762517cd0",
+      "name": "Send a message",
+      "webhookId": "5aeb07d5-e88c-43c7-9997-74a524aba556",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "QgnzVvZo4wUI6Zdw",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        80,
+        112
+      ],
+      "id": "e90dd7b1-9554-4773-8d21-0fc5919249fd",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "1yqKc4KH-Cm8C7GMTvrTbweTsS9B5t2qx",
+          "mode": "list",
+          "cachedResultName": "공유용_빅데이터 캠프 참가자 안내 사항.pdf",
+          "cachedResultUrl": "https://drive.google.com/file/d/1yqKc4KH-Cm8C7GMTvrTbweTsS9B5t2qx/view?usp=drivesdk"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        400,
+        64
+      ],
+      "id": "aae675e2-a8e1-4864-9463-617aa067f9b0",
+      "name": "Download file",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "MqYCagEfHmlWWrlK",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1w821SbpgL_eo5MYQd95Yq4UFxFXhoCGHLBBqdYUBe-E",
+          "mode": "list",
+          "cachedResultName": "워크시트(응답이요)",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1w821SbpgL_eo5MYQd95Yq4UFxFXhoCGHLBBqdYUBe-E/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 560038503,
+          "mode": "list",
+          "cachedResultName": "참가자명단",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1w821SbpgL_eo5MYQd95Yq4UFxFXhoCGHLBBqdYUBe-E/edit#gid=560038503"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        400,
+        224
+      ],
+      "id": "30ec10ce-401d-4bd0-8595-b341f41e1fc1",
+      "name": "Get row(s) in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "JI4qn8BRnn2cOuZZ",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## 참가자 이메일 전송\n",
+        "height": 256
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        0,
+        48
+      ],
+      "typeVersion": 1,
+      "id": "5aed0dce-33b4-4bc8-be9d-3a351d7b7b2c",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        80,
+        304
+      ],
+      "id": "137a7047-0f26-4c33-b0d0-e7f20483ec8b",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        768,
+        128
+      ],
+      "id": "79b9abce-2f43-4ed6-a314-74f066df0496",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "jsCode": "const N = 50;\nconst out = [];\n\nfor (let i = 0; i < N; i++) {\n  // deep-ish clone json; binary is kept by reference but that's fine in n8n\n  out.push({\n    json: { ...items[0].json },\n    binary: items[0].binary,\n  });\n}\n\nreturn out;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        576,
+        64
+      ],
+      "id": "e74ade9f-e5c1-441f-a590-834e0e72c4df",
+      "name": "Code in JavaScript"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Download file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download file": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Download file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a message": {
+      "main": [
+        []
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": false
+  },
+  "versionId": "72fe90d2-a36e-43d0-8fa1-980e4ee8e4aa",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "68d50fd8f56d4fbca13e1138468dd994574c1e42504d6fdd9a49f3e91e4508b0"
+  },
+  "id": "0HHoAx92hbCkgxTH",
+  "tags": [
+    {
+      "updatedAt": "2026-01-15T05:51:24.165Z",
+      "createdAt": "2026-01-15T05:51:24.165Z",
+      "id": "JXWdGSrwFsw4mfqP",
+      "name": "main"
+    }
+  ]
+}

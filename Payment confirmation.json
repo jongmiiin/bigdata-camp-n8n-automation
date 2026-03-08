@@ -1,0 +1,944 @@
+{
+  "name": "Payment confirmation",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -848,
+        176
+      ],
+      "id": "13d7ab44-9bd5-4580-826d-5052bbaec554",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "1HXgU5EA_dsE5MvE2AoFIu-3tVX8NejTv",
+          "mode": "list",
+          "cachedResultName": "통장 내역서.xlsx",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1HXgU5EA_dsE5MvE2AoFIu-3tVX8NejTv/edit?usp=drivesdk&ouid=107084410388927306408&rtpof=true&sd=true"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        -336,
+        176
+      ],
+      "id": "3d299f60-d29c-42e8-8989-ba0540a54c7b",
+      "name": "Download file",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "MqYCagEfHmlWWrlK",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "xlsx",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.1,
+      "position": [
+        -192,
+        176
+      ],
+      "id": "be7fa5ef-993f-4c4a-b52f-be777cb7119a",
+      "name": "Extract from File"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1w821SbpgL_eo5MYQd95Yq4UFxFXhoCGHLBBqdYUBe-E",
+          "mode": "list",
+          "cachedResultName": "워크시트(응답이요)",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1w821SbpgL_eo5MYQd95Yq4UFxFXhoCGHLBBqdYUBe-E/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1417788096,
+          "mode": "list",
+          "cachedResultName": "설문지 응답 시트1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1w821SbpgL_eo5MYQd95Yq4UFxFXhoCGHLBBqdYUBe-E/edit#gid=1417788096"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -656,
+        176
+      ],
+      "id": "8eba7f34-381b-4c3b-91c1-ddc526fa128a",
+      "name": "Participants",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "JI4qn8BRnn2cOuZZ",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const set = new Set();\n\nfor (const item of items) {\n  const raw = item.json[\"내용\"];\n  if (!raw) continue;\n\n  const key = raw.replace(/[^가-힣0-9]/g, \"\");\n  set.add(key);\n}\n\nreturn [\n  {\n    json: {\n      depositKeySet: Array.from(set)\n    }\n  }\n];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -16,
+        176
+      ],
+      "id": "c3209e65-2985-4767-b89f-60360ccf255a",
+      "name": "DepositKeys"
+    },
+    {
+      "parameters": {
+        "jsCode": "// 1. 다른 노드 출력 직접 가져오기\nconst participants = $items(\"Participants\").map(i => i.json);\nconst depositKeySet = new Set(\n  ($items(\"DepositKeys\")[0]?.json.depositKeySet || []).map(k => String(k).trim())\n);\n\n// 2. 유틸 함수\nconst normalize = s => String(s || '').replace(/[^가-힣0-9]/g, '');\nconst last4 = phone => String(phone || '').replace(/\\D/g, '').slice(-4);\n\n// 3. 매칭\nconst matched = participants\n  .map(p => {\n    const key = normalize(p[\"이름\"] + last4(p[\"연락처 (ex. 010-0000-0000)\"]));\n    return { ...p, __key: key, __matched: depositKeySet.has(key) };\n  })\n  .filter(p => p.__matched);\n\n// 4. 타임스탬프 정렬\nfunction parseTS(ts) {\n  const m = String(ts || '').match(/(\\d{4})\\.\\s*(\\d{1,2})\\.\\s*(\\d{1,2})\\s*(오전|오후)\\s*(\\d{1,2}):(\\d{2}):(\\d{2})/);\n  if (!m) return 0;\n  let [, y, mo, d, ap, h, mi, s] = m.map(x => isNaN(x) ? x : Number(x));\n  if (ap === '오후' && h < 12) h += 12;\n  if (ap === '오전' && h === 12) h = 0;\n  return new Date(y, mo - 1, d, h, mi, s).getTime();\n}\n\nmatched.sort((a, b) => parseTS(a[\"타임스탬프\"]) - parseTS(b[\"타임스탬프\"]));\n\n// 5. 분리\nconst confirmed = matched.slice(0, 50).map(({ __key, __matched, ...r }) => r);\nconst waiting = matched.slice(50).map(({ __key, __matched, ...r }) => r);\n\n// 6. 출력 (분기용)\nreturn [\n  { json: { type: \"confirmed\", rows: confirmed } },\n  { json: { type: \"waiting\", rows: waiting } },\n];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        128,
+        176
+      ],
+      "id": "93252219-82a4-487f-a874-c49d89cd30d0",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "2255de55-6a0d-49d2-b577-62aada65889c",
+              "leftValue": "={{$json.type}}",
+              "rightValue": "=confirmed",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        288,
+        176
+      ],
+      "id": "4d41c989-4524-4c53-9e13-4d8b615c563b",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "content": "## 입금자 확인  후 참가자 명단 생성",
+        "height": 448,
+        "width": 358
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -992,
+        96
+      ],
+      "typeVersion": 1,
+      "id": "987b1159-8583-4f32-938b-8268a5fef5ac",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "rows",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        528,
+        240
+      ],
+      "id": "c7dd8963-324a-49cf-8ae4-f5a73b009e75",
+      "name": "waiting"
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "rows",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        528,
+        96
+      ],
+      "id": "17935372-9bef-4e17-b3a8-51aa9771f09a",
+      "name": "confirmed"
+    },
+    {
+      "parameters": {
+        "keep": "lastItems"
+      },
+      "type": "n8n-nodes-base.limit",
+      "typeVersion": 1,
+      "position": [
+        -496,
+        176
+      ],
+      "id": "4f3c3f9b-1ca4-47c8-8f83-727e95abd7fb",
+      "name": "Limit"
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/1w821SbpgL_eo5MYQd95Yq4UFxFXhoCGHLBBqdYUBe-E/edit?resourcekey=&gid=1417788096#gid=1417788096",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 560038503,
+          "mode": "list",
+          "cachedResultName": "참가자명단",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1w821SbpgL_eo5MYQd95Yq4UFxFXhoCGHLBBqdYUBe-E/edit#gid=560038503"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "타임스탬프": "={{$json[\"타임스탬프\"]}}",
+            "소속 학교": "={{$json[\"소속 학교\"]}}",
+            "이름": "={{$json[\"이름\"]}}",
+            "연락처 (ex. 010-0000-0000)": "={{$json[\"연락처 (ex. 010-0000-0000)\"]}}",
+            "이메일 (자주 사용하는 이메일)": "={{$json[\"이메일 (자주 사용하는 이메일)\"]}}",
+            "전공": "={{$json[\"전공\"]}}",
+            "학번": "={{$json[\"학번\"]}}",
+            "성별 (방배정을 위해 필요한 정보)": "={{$json[\"성별 (방배정을 위해 필요한 정보)\"]}}",
+            "출발지 (ex. 서울, 부산, 창원 등)": "={{$json[\"출발지 (ex. 서울, 부산, 창원 등)\"]}}",
+            "출발 교통편": "={{$json[\"출발 교통편\"]}}",
+            "귀가 교통편": "={{$json[\"귀가 교통편\"]}}",
+            "여행자 보험 가입": "={{$json[\"여행자 보험 가입\"]}}",
+            "보증금 입금이 확인 되어야 최종 신청 완료됩니다.": "={{$json[\"보증금 입금이 확인 되어야 최종 신청 완료됩니다.\"]}}",
+            "보증금 반환 계좌 은행명": "={{$json[\"보증금 반환 계좌 은행명\"]}}",
+            "보증금 반환 계좌번호": "={{$json[\"보증금 반환 계좌번호\"]}}",
+            "주민등록번호 (*여행자보험 가입 희망자만 작성, ex.000000-0000000)": "={{$json[\"주민등록번호 (*여행자보험 가입 희망자만 작성, ex.000000-0000000)\"]}}"
+          },
+          "matchingColumns": [
+            "타임스탬프"
+          ],
+          "schema": [
+            {
+              "id": "타임스탬프",
+              "displayName": "타임스탬프",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "소속 학교",
+              "displayName": "소속 학교",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "이름",
+              "displayName": "이름",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "전공",
+              "displayName": "전공",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "학번",
+              "displayName": "학번",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "연락처 (ex. 010-0000-0000)",
+              "displayName": "연락처 (ex. 010-0000-0000)",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "이메일 (자주 사용하는 이메일)",
+              "displayName": "이메일 (자주 사용하는 이메일)",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "성별 (방배정을 위해 필요한 정보)",
+              "displayName": "성별 (방배정을 위해 필요한 정보)",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "출발지 (ex. 서울, 부산, 창원 등)",
+              "displayName": "출발지 (ex. 서울, 부산, 창원 등)",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "출발 교통편",
+              "displayName": "출발 교통편",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "귀가 교통편",
+              "displayName": "귀가 교통편",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "여행자 보험 가입",
+              "displayName": "여행자 보험 가입",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "주민등록번호 (*여행자보험 가입 희망자만 작성, ex.000000-0000000)",
+              "displayName": "주민등록번호 (*여행자보험 가입 희망자만 작성, ex.000000-0000000)",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "보증금 입금이 확인 되어야 최종 신청 완료됩니다.",
+              "displayName": "보증금 입금이 확인 되어야 최종 신청 완료됩니다.",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "보증금 반환 계좌 은행명",
+              "displayName": "보증금 반환 계좌 은행명",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "보증금 반환 계좌번호",
+              "displayName": "보증금 반환 계좌번호",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "*개인정보 수집 및 이용동의\n- (수집 및 이용 목적) 수집 된 개인정보는 빅데이터 혁신융합대학 사업에 관련된 행정 목적 등으로 사용되며, 목적 외에 다른 목적으로 사용되지 않습니다.\n- (수집항목) 성명, 소속, 성별, 주민등록번호, 전화번호, 이메일주소, 계좌번호\n- (보유기간) 사업 종료시까지\n\n본인은 위 「수집 및 이용 목적」, 「수집항목」, 「보유기간」의 내용을 확인하였으며, 위와 같이 개인정보를 수집 및 이용하는 것에 대하여 동의합니다.",
+              "displayName": "*개인정보 수집 및 이용동의\n- (수집 및 이용 목적) 수집 된 개인정보는 빅데이터 혁신융합대학 사업에 관련된 행정 목적 등으로 사용되며, 목적 외에 다른 목적으로 사용되지 않습니다.\n- (수집항목) 성명, 소속, 성별, 주민등록번호, 전화번호, 이메일주소, 계좌번호\n- (보유기간) 사업 종료시까지\n\n본인은 위 「수집 및 이용 목적」, 「수집항목」, 「보유기간」의 내용을 확인하였으며, 위와 같이 개인정보를 수집 및 이용하는 것에 대하여 동의합니다.",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        720,
+        96
+      ],
+      "id": "08ffe9c2-a6a4-4cfa-a300-f3f0959a6f79",
+      "name": "Append or update row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "JI4qn8BRnn2cOuZZ",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/1w821SbpgL_eo5MYQd95Yq4UFxFXhoCGHLBBqdYUBe-E/edit?resourcekey=&gid=1417788096#gid=1417788096",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1662279980,
+          "mode": "list",
+          "cachedResultName": "예비참가자",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1w821SbpgL_eo5MYQd95Yq4UFxFXhoCGHLBBqdYUBe-E/edit#gid=1662279980"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "타임스탬프": "={{$json[\"타임스탬프\"]}}",
+            "소속 학교": "={{$json[\"소속 학교\"]}}",
+            "이름": "={{$json[\"이름\"]}}",
+            "연락처 (ex. 010-0000-0000)": "={{$json[\"연락처 (ex. 010-0000-0000)\"]}}",
+            "이메일 (자주 사용하는 이메일)": "={{$json[\"이메일 (자주 사용하는 이메일)\"]}}",
+            "전공": "={{$json[\"전공\"]}}",
+            "학번": "={{$json[\"학번\"]}}",
+            "성별 (방배정을 위해 필요한 정보)": "={{$json[\"성별 (방배정을 위해 필요한 정보)\"]}}",
+            "출발지 (ex. 서울, 부산, 창원 등)": "={{$json[\"출발지 (ex. 서울, 부산, 창원 등)\"]}}",
+            "출발 교통편": "={{$json[\"출발 교통편\"]}}",
+            "귀가 교통편": "={{$json[\"귀가 교통편\"]}}",
+            "여행자 보험 가입": "={{$json[\"여행자 보험 가입\"]}}",
+            "보증금 입금이 확인 되어야 최종 신청 완료됩니다.": "={{$json[\"보증금 입금이 확인 되어야 최종 신청 완료됩니다.\"]}}",
+            "보증금 반환 계좌 은행명": "={{$json[\"보증금 반환 계좌 은행명\"]}}",
+            "보증금 반환 계좌번호": "={{$json[\"보증금 반환 계좌번호\"]}}",
+            "주민등록번호 (*여행자보험 가입 희망자만 작성, ex.000000-0000000)": "={{$json[\"주민등록번호 (*여행자보험 가입 희망자만 작성, ex.000000-0000000)\"]}}"
+          },
+          "matchingColumns": [
+            "타임스탬프"
+          ],
+          "schema": [
+            {
+              "id": "타임스탬프",
+              "displayName": "타임스탬프",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "소속 학교",
+              "displayName": "소속 학교",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "이름",
+              "displayName": "이름",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "전공",
+              "displayName": "전공",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "학번",
+              "displayName": "학번",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "연락처 (ex. 010-0000-0000)",
+              "displayName": "연락처 (ex. 010-0000-0000)",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "이메일 (자주 사용하는 이메일)",
+              "displayName": "이메일 (자주 사용하는 이메일)",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "성별 (방배정을 위해 필요한 정보)",
+              "displayName": "성별 (방배정을 위해 필요한 정보)",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "출발지 (ex. 서울, 부산, 창원 등)",
+              "displayName": "출발지 (ex. 서울, 부산, 창원 등)",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "출발 교통편",
+              "displayName": "출발 교통편",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "귀가 교통편",
+              "displayName": "귀가 교통편",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "여행자 보험 가입",
+              "displayName": "여행자 보험 가입",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "주민등록번호 (*여행자보험 가입 희망자만 작성, ex.000000-0000000)",
+              "displayName": "주민등록번호 (*여행자보험 가입 희망자만 작성, ex.000000-0000000)",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "보증금 입금이 확인 되어야 최종 신청 완료됩니다.",
+              "displayName": "보증금 입금이 확인 되어야 최종 신청 완료됩니다.",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "보증금 반환 계좌 은행명",
+              "displayName": "보증금 반환 계좌 은행명",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "보증금 반환 계좌번호",
+              "displayName": "보증금 반환 계좌번호",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "*개인정보 수집 및 이용동의\n- (수집 및 이용 목적) 수집 된 개인정보는 빅데이터 혁신융합대학 사업에 관련된 행정 목적 등으로 사용되며, 목적 외에 다른 목적으로 사용되지 않습니다.\n- (수집항목) 성명, 소속, 성별, 주민등록번호, 전화번호, 이메일주소, 계좌번호\n- (보유기간) 사업 종료시까지\n\n본인은 위 「수집 및 이용 목적」, 「수집항목」, 「보유기간」의 내용을 확인하였으며, 위와 같이 개인정보를 수집 및 이용하는 것에 대하여 동의합니다.",
+              "displayName": "*개인정보 수집 및 이용동의\n- (수집 및 이용 목적) 수집 된 개인정보는 빅데이터 혁신융합대학 사업에 관련된 행정 목적 등으로 사용되며, 목적 외에 다른 목적으로 사용되지 않습니다.\n- (수집항목) 성명, 소속, 성별, 주민등록번호, 전화번호, 이메일주소, 계좌번호\n- (보유기간) 사업 종료시까지\n\n본인은 위 「수집 및 이용 목적」, 「수집항목」, 「보유기간」의 내용을 확인하였으며, 위와 같이 개인정보를 수집 및 이용하는 것에 대하여 동의합니다.",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        720,
+        240
+      ],
+      "id": "d15b7cd0-45fa-48b0-bd9b-02a4ae6707b6",
+      "name": "Append or update row in sheet1",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "JI4qn8BRnn2cOuZZ",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/1w821SbpgL_eo5MYQd95Yq4UFxFXhoCGHLBBqdYUBe-E/edit?resourcekey=&gid=560038503#gid=560038503",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1212377311,
+          "mode": "list",
+          "cachedResultName": "입금내역",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1w821SbpgL_eo5MYQd95Yq4UFxFXhoCGHLBBqdYUBe-E/edit#gid=1212377311"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "거래일시": "={{$json[\"거래일시\"]}}\n",
+            "구분": "={{$json[\"구분\"]}}",
+            "거래금액": "={{$json[\"거래금액\"]}}\n",
+            "거래 후 잔액": "={{$json[\"거래 후 잔액\"]}}\n",
+            "거래구분": "={{$json[\"거래구분\"]}}\n",
+            "내용": "={{$json[\"내용\"]}}\n"
+          },
+          "matchingColumns": [
+            "내용"
+          ],
+          "schema": [
+            {
+              "id": "거래일시",
+              "displayName": "거래일시",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "구분",
+              "displayName": "구분",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "거래금액",
+              "displayName": "거래금액",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "거래 후 잔액",
+              "displayName": "거래 후 잔액",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "거래구분",
+              "displayName": "거래구분",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "내용",
+              "displayName": "내용",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        0,
+        0
+      ],
+      "id": "84a63fbf-447c-4c41-9f9e-b39cfa988395",
+      "name": "Append or update row in sheet2",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "JI4qn8BRnn2cOuZZ",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -848,
+        368
+      ],
+      "id": "1184fae7-5728-481e-9d34-e42e85b53521",
+      "name": "When Executed by Another Workflow"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Participants",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download file": {
+      "main": [
+        [
+          {
+            "node": "Extract from File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract from File": {
+      "main": [
+        [
+          {
+            "node": "DepositKeys",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Append or update row in sheet2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Participants": {
+      "main": [
+        [
+          {
+            "node": "Limit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "DepositKeys": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "confirmed",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "waiting",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "confirmed": {
+      "main": [
+        [
+          {
+            "node": "Append or update row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "waiting": {
+      "main": [
+        [
+          {
+            "node": "Append or update row in sheet1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Limit": {
+      "main": [
+        [
+          {
+            "node": "Download file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Participants",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": false
+  },
+  "versionId": "4ff05ba5-ea41-42f2-859c-e714d2d537ed",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "68d50fd8f56d4fbca13e1138468dd994574c1e42504d6fdd9a49f3e91e4508b0"
+  },
+  "id": "HLAyYSyiwqIs95yK",
+  "tags": [
+    {
+      "updatedAt": "2026-01-15T05:51:24.165Z",
+      "createdAt": "2026-01-15T05:51:24.165Z",
+      "id": "JXWdGSrwFsw4mfqP",
+      "name": "main"
+    }
+  ]
+}

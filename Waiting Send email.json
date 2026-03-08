@@ -1,0 +1,258 @@
+{
+  "name": "Waiting Send email",
+  "nodes": [
+    {
+      "parameters": {
+        "sendTo": "={{ $json['이메일 (자주 사용하는 이메일)'] }}",
+        "subject": "=[한동대학교] 2026 겨울 한동대학교 빅데이터 캠프 대기자 안내",
+        "emailType": "text",
+        "message": "=안녕하세요 {{ $('대기자 명단 조회').item.json['이름'] }}님\n한동대학교 빅데이터 사업단입니다.\n\n2026년 1월 00일부터 진행되는 2026 겨울 한동대학교 빅데이터 캠프에 관심을 가지고 신청해주셔서 진심으로 감사드립니다.\n\n현재 캠프 정원 초과로 인해 대기자 명단에 등록되었음을 안내드립니다.\n대기자는 기존 참가자 중 참가 취소자가 발생할 경우, 순번에 따라 캠프 참가 기회가 제공됩니다.\n\n참가 취소 가능 기간은 **~ 2026년 1월 00일(금)**까지이며,\n해당 기간 내 취소자가 발생할 경우 개별적으로 연락드려 캠프 참가 가능 여부를 안내드릴 예정입니다.\n따라서 그 전까지는 캠프 참가가 확정되지 않은 상태이므로 이 점 양해 부탁드립니다.\n\n캠프에 참가가 가능해질 경우를 대비하여,\n세부 일정, 캠프 참여를 위한 준비물 등 안내사항은 첨부파일에 상세히 안내되어 있으니\n미리 확인해주시면 이후 일정 준비에 도움이 될 것입니다.\n\n또한, 캠프 관련 공지사항 전달을 위해 아래 카카오톡 오픈채팅방을 운영하고 있으니\n대기자분들께서도 참여를 권장드립니다.\n\n오픈채팅방 참여 >>>> 카카오톡 오픈채팅\n\n추가 문의사항이 있으실 경우 언제든지 문의해주시기 바랍니다.\n참가 기회가 제공될 수 있도록 최선을 다하겠습니다.\n\n감사합니다.\n\nOOO 드림",
+        "options": {
+          "attachmentsUi": {
+            "attachmentsBinary": [
+              {}
+            ]
+          }
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        944,
+        80
+      ],
+      "id": "28481d13-237b-4fa5-a4f9-1d17f7637f7a",
+      "name": "Send a message",
+      "webhookId": "5aeb07d5-e88c-43c7-9997-74a524aba556",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "QgnzVvZo4wUI6Zdw",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## 대기자 이메일 전송\n",
+        "height": 256
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        0,
+        0
+      ],
+      "typeVersion": 1,
+      "id": "4eee64c5-f184-492c-8a2e-e94b9050b11c",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        768,
+        80
+      ],
+      "id": "02c74d4b-233d-4583-9410-430cc33ecd59",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "jsCode": "const N = 50;\nconst out = [];\n\nfor (let i = 0; i < N; i++) {\n  // deep-ish clone json; binary is kept by reference but that's fine in n8n\n  out.push({\n    json: { ...items[0].json },\n    binary: items[0].binary,\n  });\n}\n\nreturn out;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        576,
+        16
+      ],
+      "id": "9cbd8f07-2dd2-4cd0-b905-e6d7c20c4842",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        80,
+        64
+      ],
+      "id": "cd90e218-eb92-4a9d-9549-373386ec7feb",
+      "name": "딸깍"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1w821SbpgL_eo5MYQd95Yq4UFxFXhoCGHLBBqdYUBe-E",
+          "mode": "list",
+          "cachedResultName": "워크시트(응답이요)",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1w821SbpgL_eo5MYQd95Yq4UFxFXhoCGHLBBqdYUBe-E/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1662279980,
+          "mode": "list",
+          "cachedResultName": "예비참가자",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1w821SbpgL_eo5MYQd95Yq4UFxFXhoCGHLBBqdYUBe-E/edit#gid=1662279980"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        400,
+        176
+      ],
+      "id": "37fb438b-caaf-4223-addc-184739511176",
+      "name": "대기자 명단 조회",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "JI4qn8BRnn2cOuZZ",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "1yqKc4KH-Cm8C7GMTvrTbweTsS9B5t2qx",
+          "mode": "list",
+          "cachedResultName": "공유용_빅데이터 캠프 참가자 안내 사항.pdf",
+          "cachedResultUrl": "https://drive.google.com/file/d/1yqKc4KH-Cm8C7GMTvrTbweTsS9B5t2qx/view?usp=drivesdk"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        400,
+        16
+      ],
+      "id": "6d2ee4c9-c621-4294-9eca-0f476ec89000",
+      "name": "캠프 안내 파일 다운",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "MqYCagEfHmlWWrlK",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        80,
+        256
+      ],
+      "id": "93961b5a-49b7-481d-80ee-b1464dc563ad",
+      "name": "From main"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "딸깍": {
+      "main": [
+        [
+          {
+            "node": "대기자 명단 조회",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "캠프 안내 파일 다운",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "대기자 명단 조회": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "캠프 안내 파일 다운": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "From main": {
+      "main": [
+        [
+          {
+            "node": "대기자 명단 조회",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "캠프 안내 파일 다운",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": false
+  },
+  "versionId": "b1b26402-df11-49e2-af20-a41e4c29639b",
+  "meta": {
+    "instanceId": "68d50fd8f56d4fbca13e1138468dd994574c1e42504d6fdd9a49f3e91e4508b0"
+  },
+  "id": "SMS1cFuBTFbZ8yto",
+  "tags": [
+    {
+      "updatedAt": "2026-01-15T05:51:24.165Z",
+      "createdAt": "2026-01-15T05:51:24.165Z",
+      "id": "JXWdGSrwFsw4mfqP",
+      "name": "main"
+    }
+  ]
+}

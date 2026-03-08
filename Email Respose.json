@@ -1,0 +1,732 @@
+{
+  "name": "Email Respose",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -848,
+        416
+      ],
+      "id": "d807eb25-225f-43b1-bd57-2349feed923f",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "filters": {}
+      },
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -848,
+        272
+      ],
+      "id": "ea5b2fcd-3a25-4c11-9cce-d5e78b1d3d46",
+      "name": "Gmail Trigger",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "NPvBsPAGcPlSwqc7",
+          "name": "Gmail account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "filters": {
+          "labelIds": [
+            "INBOX",
+            "UNREAD"
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        -608,
+        416
+      ],
+      "id": "8c23166c-1481-408b-8b93-df66d43312dc",
+      "name": "Get many messages",
+      "webhookId": "9b4e2852-baee-4ee9-a097-ed6b2ee3a88f",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "NPvBsPAGcPlSwqc7",
+          "name": "Gmail account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": "gpt-4o-mini",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatAzureOpenAi",
+      "typeVersion": 1,
+      "position": [
+        -176,
+        640
+      ],
+      "id": "9531c494-8f7f-47fd-aa04-69528ea2fd19",
+      "name": "Azure OpenAI Chat Model",
+      "credentials": {
+        "azureOpenAiApi": {
+          "id": "4xuUQCXOXXp1JKWA",
+          "name": "Azure Open AI account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=아래 메일을 카테고리 중 하나로 분류하라.\n\n카테고리:\n- 숙소\n- 식사\n- 일정\n- 교통\n- 취소\n- 기타\n\n메일:\n{{$json.body}}\n\n출력은 카테고리명 한 단어만.\n",
+        "hasOutputParser": true,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        -176,
+        416
+      ],
+      "id": "1cfe60de-f314-45cf-afed-cb1c3d2e57c3",
+      "name": "Content Agent"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "edcbd61b-517c-4f5b-a8a9-b812428b449d",
+              "name": "fromEmail",
+              "value": "={{ ($json.From || \"\").match(/<([^>]+)>/)?.[1] || $json.From || \"\" }}",
+              "type": "string"
+            },
+            {
+              "id": "6a5e3985-7a1b-42d6-800c-e5d3f984f6ea",
+              "name": "subject",
+              "value": "={{$json.Subject || $json.subject || \"\"}}",
+              "type": "string"
+            },
+            {
+              "id": "6f9c8e75-52d0-40af-819a-d7fc1683150e",
+              "name": "threadId",
+              "value": "={{$json.threadId}}",
+              "type": "string"
+            },
+            {
+              "id": "f618c4bc-4bc4-448c-8e60-28c0c6cef904",
+              "name": "body",
+              "value": "={{$json.textPlain || $json.body || $json.snippet || \"\"}}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -384,
+        416
+      ],
+      "id": "0a9736a1-dd88-42ee-ac36-7d8081abdc2d",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "060ab3b2-8454-4a2e-b895-a8ec5d708394",
+              "name": "toEmail",
+              "value": "={{ $('Get many messages').item.json.From }}",
+              "type": "string"
+            },
+            {
+              "id": "61e1e6b6-9429-4e3e-8f71-1effddad044e",
+              "name": "replySubject",
+              "value": "[한동대 빅데이터 캠프] 교통편 관련 문의 답변 드립니다.",
+              "type": "string"
+            },
+            {
+              "id": "b2a935c0-2042-49b6-84bf-a581fd1a6383",
+              "name": "replyBody",
+              "value": "안녕하세요. 한동대학교 빅데이터 혁신융합대학 사업단입니다.  \n\n교통 관련 문의 확인했습니다. 운영진이 확인 후 안내 또는 반영하겠습니다.  \n\n추가로 변경 사항이 있을 경우 본 메일로 회신 부탁드립니다. \n\n감사합니다.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        464,
+        96
+      ],
+      "id": "d3f56d14-21d5-49e7-8c48-1d247565c701",
+      "name": "교통 답변"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{$json.output}}",
+                    "rightValue": "교통",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "8627f304-07cc-4620-9d6d-fba684ac21fd"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "f4b4fd37-d09b-4a8c-be0d-dd51c5dbdebd",
+                    "leftValue": "={{$json.output}}",
+                    "rightValue": "숙소",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "b616bbf1-9259-41d0-bab4-f8db609b0b1d",
+                    "leftValue": "={{$json.output}}",
+                    "rightValue": "식사",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "2c158b54-bd6f-4a4b-8908-e90d8bcc6c4d",
+                    "leftValue": "={{$json.output}}",
+                    "rightValue": "일정",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "751efdaa-b313-4343-9422-332af1cfabb4",
+                    "leftValue": "={{$json.output}}",
+                    "rightValue": "취소",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "0239ed37-024c-40d5-aac9-9b869ae9c536",
+                    "leftValue": "={{$json.output}}",
+                    "rightValue": "기타",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [
+        192,
+        352
+      ],
+      "id": "6ca3dcd4-956d-4b88-8f22-73e051ab1eab",
+      "name": "문의 분류"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "060ab3b2-8454-4a2e-b895-a8ec5d708394",
+              "name": "toEmail",
+              "value": "={{ $('Get many messages').item.json.From }}",
+              "type": "string"
+            },
+            {
+              "id": "61e1e6b6-9429-4e3e-8f71-1effddad044e",
+              "name": "replySubject",
+              "value": "[한동대 빅데이터 캠프] 숙소 관련 문의 답변 드립니다.",
+              "type": "string"
+            },
+            {
+              "id": "b2a935c0-2042-49b6-84bf-a581fd1a6383",
+              "name": "replyBody",
+              "value": "안녕하세요. 한동대학교 빅데이터 혁신융합대학 사업단입니다.  \n\n숙소 관련 문의 확인했습니다. \n\n숙소에 관한 기본 정보 미리 안내해드립니다. \n\n숙소는 2인 1실로 인원 배정은 참여자 명단에 따라 임의로 결정됩니다. \n\n숙소는 트윈룸으로 침대 2개, 기본 세면용품, 수건, 드라이기 등이 제공됩니다. 별도로 필요로 하는 세면용품은 개별 지참을 필요로 합니다. \n\n메일에 포함된 문의 사항은 운영진이 확인 후 안내 또는 반영하겠습니다.  \n\n추가로 변경 사항이 있을 경우 본 메일로 회신 부탁드립니다. \n\n감사합니다.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        464,
+        240
+      ],
+      "id": "a5e6986d-31ec-4995-a266-55746a13475d",
+      "name": "숙소 문의"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "060ab3b2-8454-4a2e-b895-a8ec5d708394",
+              "name": "toEmail",
+              "value": "={{ $('Get many messages').item.json.From }}",
+              "type": "string"
+            },
+            {
+              "id": "61e1e6b6-9429-4e3e-8f71-1effddad044e",
+              "name": "replySubject",
+              "value": "[한동대 빅데이터 캠프] 식사 관련 문의 답변 드립니다.",
+              "type": "string"
+            },
+            {
+              "id": "b2a935c0-2042-49b6-84bf-a581fd1a6383",
+              "name": "replyBody",
+              "value": "안녕하세요. 한동대학교 빅데이터 혁신융합대학 사업단입니다.  \n\n식사 관련 문의 확인했습니다. 연락 주신 사항은 운영진이 확인 후 안내 또는 반영하겠습니다.  \n\n식사 관련 기본 정보 안내드립니다. \n\n- 아침: 7:00~9:00 조식 쿠폰으로 자율 식사\n\n- 점심: 12:20~ 마켓388 식당 메뉴 중 1 택\n\n- 저녁: 17:30~ 마켓388 식당 메뉴 중 1 택\n\n\n추가로 변경 사항이 있을 경우 본 메일로 회신 부탁드립니다. 감사합니다.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        464,
+        368
+      ],
+      "id": "b10d0682-446e-4823-8a9e-b63bda165cf9",
+      "name": "식사 문의"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "060ab3b2-8454-4a2e-b895-a8ec5d708394",
+              "name": "toEmail",
+              "value": "={{ $('Get many messages').item.json.From }}",
+              "type": "string"
+            },
+            {
+              "id": "61e1e6b6-9429-4e3e-8f71-1effddad044e",
+              "name": "replySubject",
+              "value": "[한동대 빅데이터 캠프] 일정 관련 문의 답변 드립니다.",
+              "type": "string"
+            },
+            {
+              "id": "b2a935c0-2042-49b6-84bf-a581fd1a6383",
+              "name": "replyBody",
+              "value": "안녕하세요. 한동대학교 빅데이터 혁신융합대학 사업단입니다.  \n\n일정 관련 문의 확인했습니다. 운영진이 확인 후 안내 또는 반영하겠습니다.  \n\n캠프 기본 일정에 대해 안내 해드립니다. \n\n13일(화)\n09:00 ~ 11:00  |  이동 · 경주역 / 경주터미널 픽업 (*11:00)\n12:00 ~ 13:00  |  점심식사\n13:00 ~ 17:30  |  AI 자동화 기본기 & n8n 기초 완전 정복\n17:30 ~ 19:00  |  저녁식사\n19:00 ~ 21:00  |  레크레이션\n21:00 ~  |  취침\n\n\n14일(수)\n10:00 ~ 12:00  |  MCP 기반 업무 자동화 구조 이해\n12:00 ~ 13:00  |  점심식사\n13:00 ~ 17:30  |  n8n 기반 Agent 구조 설계\n17:30 ~ 19:00  |  저녁식사\n19:00 ~ 21:00  |  팀 프로젝트\n21:00 ~  |  취침\n\n\n\n15일(목)\n아침  |  아침식사\n10:00 ~ 12:00  |  RAG 개념 및 검색 구조 완전 이해\n12:00 ~ 13:00  |  점심식사\n13:00 ~ 17:30  |  복합 AI Agent 구축\n이후  |  귀가\n\n추가로 변경 사항이 있을 경우 본 메일로 회신 부탁드립니다. 감사합니다.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        464,
+        496
+      ],
+      "id": "5a07b7ba-ae38-4709-a342-8c2648655eb4",
+      "name": "일정 문의"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "060ab3b2-8454-4a2e-b895-a8ec5d708394",
+              "name": "toEmail",
+              "value": "={{ $('Get many messages').item.json.From }}",
+              "type": "string"
+            },
+            {
+              "id": "61e1e6b6-9429-4e3e-8f71-1effddad044e",
+              "name": "replySubject",
+              "value": "[한동대 빅데이터 캠프]  문의 답변 드립니다.",
+              "type": "string"
+            },
+            {
+              "id": "b2a935c0-2042-49b6-84bf-a581fd1a6383",
+              "name": "replyBody",
+              "value": "안녕하세요. 한동대학교 빅데이터 혁신융합대학 사업단입니다.\n\n  문의 내용 확인했습니다. 운영진이 확인 후 안내드리겠습니다.  \n\n추가로 변경 사항이 있을 경우 본 메일로 회신 부탁드립니다. 감사합니다",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        464,
+        784
+      ],
+      "id": "ae0129b7-2da3-4134-9f3c-6934d643bf4c",
+      "name": "기타 문의"
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.toEmail }}",
+        "subject": "{{ $json.replySubject }}",
+        "message": "={{ $json.replyBody }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        800,
+        384
+      ],
+      "id": "4c81db9a-d592-4265-b442-13864593924d",
+      "name": "Send a message1",
+      "webhookId": "60cbfbb1-a9b0-4b70-8298-558ec1799b17",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "NPvBsPAGcPlSwqc7",
+          "name": "Gmail account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "060ab3b2-8454-4a2e-b895-a8ec5d708394",
+              "name": "toEmail",
+              "value": "={{ $('Get many messages').item.json.From }}",
+              "type": "string"
+            },
+            {
+              "id": "61e1e6b6-9429-4e3e-8f71-1effddad044e",
+              "name": "replySubject",
+              "value": "[한동대 빅데이터 캠프] 취소 관련 문의 답변 드립니다.",
+              "type": "string"
+            },
+            {
+              "id": "b2a935c0-2042-49b6-84bf-a581fd1a6383",
+              "name": "replyBody",
+              "value": "안녕하세요. 한동대학교 빅데이터 혁신융합대학 사업단입니다.  \n\n취소 관련 문의 확인했습니다. 취소폼 작성 부탁드립니다.   \n\n취소폼 : https://docs.google.com/forms/d/e/1FAIpQLSfL-GcYsPA3mX5mX3gsYGRS0A0Kp73_se2lmbj-pW-TuxIKqA/viewform?usp=dialog\n\n추가로 변경 사항이 있을 경우 본 메일로 회신 부탁드립니다. 감사합니다.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        464,
+        656
+      ],
+      "id": "908912c4-a2e7-4cd7-9d36-cd3e2f7a69a3",
+      "name": "취소 문의"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Get many messages": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Get many messages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get many messages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Azure OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Content Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Content Agent": {
+      "main": [
+        [
+          {
+            "node": "문의 분류",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Content Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "문의 분류": {
+      "main": [
+        [
+          {
+            "node": "교통 답변",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "숙소 문의",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "식사 문의",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "일정 문의",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "취소 문의",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "기타 문의",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "교통 답변": {
+      "main": [
+        [
+          {
+            "node": "Send a message1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "숙소 문의": {
+      "main": [
+        [
+          {
+            "node": "Send a message1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "식사 문의": {
+      "main": [
+        [
+          {
+            "node": "Send a message1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "일정 문의": {
+      "main": [
+        [
+          {
+            "node": "Send a message1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "기타 문의": {
+      "main": [
+        [
+          {
+            "node": "Send a message1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "취소 문의": {
+      "main": [
+        [
+          {
+            "node": "Send a message1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": false
+  },
+  "versionId": "03489e7e-53d5-47e1-9753-f84c4c6a9309",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "558d88703fb65b2d0e44613bc35916258b0f0bf983c5d4730c00c424b77ca36a"
+  },
+  "id": "g-IUnUOqhhOZibGFxH77I",
+  "tags": [
+    {
+      "name": "email",
+      "id": "fRqtvdHOju4F4fYJ",
+      "updatedAt": "2026-01-15T11:22:46.656Z",
+      "createdAt": "2026-01-15T11:22:46.656Z"
+    }
+  ]
+}
